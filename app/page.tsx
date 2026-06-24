@@ -1,65 +1,97 @@
-import Image from "next/image";
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { getDeviceFingerprint } from '@/lib/squad'
 
 export default function Home() {
+  const router = useRouter()
+  const [nickname, setNickname] = useState('')
+  const [contextSeed, setContextSeed] = useState('')
+  const [vibe, setVibe] = useState(2)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault()
+    if (!nickname.trim()) return
+    setLoading(true)
+    setError('')
+    try {
+      const fp = await getDeviceFingerprint()
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nickname.trim(), contextSeed, vibe, deviceFingerprint: fp }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      localStorage.setItem('instigate_player_token', data.hostToken)
+      router.push(`/session/${data.sessionId}/lobby`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setLoading(false)
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6">
+      <h1 className="text-4xl font-bold mb-2">Instigate</h1>
+      <p className="text-zinc-400 mb-8 text-center">The nightlife game for friend groups</p>
+
+      <form onSubmit={handleCreate} className="w-full max-w-sm flex flex-col gap-4">
+        <div>
+          <label className="block text-sm text-zinc-400 mb-1">Your nickname</label>
+          <input
+            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-white"
+            placeholder="e.g. Jake"
+            value={nickname}
+            onChange={e => setNickname(e.target.value)}
+            maxLength={20}
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div>
+          <label className="block text-sm text-zinc-400 mb-1">
+            Vibe level <span className="text-zinc-500">({['Low-key', 'Chill', 'Hyped', 'Unhinged'][vibe - 1]})</span>
+          </label>
+          <input
+            type="range"
+            min={1}
+            max={4}
+            value={vibe}
+            onChange={e => setVibe(Number(e.target.value))}
+            className="w-full accent-white"
+          />
         </div>
-      </main>
-    </div>
-  );
+
+        <div>
+          <label className="block text-sm text-zinc-400 mb-1">
+            Context seed <span className="text-zinc-500">(optional — {contextSeed.length}/200)</span>
+          </label>
+          <textarea
+            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-white resize-none"
+            placeholder="e.g. rooftop bar in NYC, celebrating graduation, 6 people"
+            value={contextSeed}
+            onChange={e => setContextSeed(e.target.value.slice(0, 200))}
+            rows={2}
+          />
+        </div>
+
+        {error && <p className="text-red-400 text-sm">{error}</p>}
+
+        <button
+          type="submit"
+          disabled={loading || !nickname.trim()}
+          className="bg-white text-black font-semibold py-3 rounded-lg disabled:opacity-40"
+        >
+          {loading ? 'Creating…' : 'Start Session'}
+        </button>
+      </form>
+
+      <p className="mt-6 text-zinc-500 text-sm">
+        Joining? Ask the host for the session code.
+      </p>
+    </main>
+  )
 }

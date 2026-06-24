@@ -1,0 +1,1 @@
+/Users/itaysmouha/.gstack/projects/instigate/ceo-plans/2026-06-24-instigate.md
